@@ -1,0 +1,40 @@
+name: "Terraform Step Summary"
+description: "Writes a standardized step summary with plan/apply awareness."
+
+inputs:
+  title:
+    description: "Component name for the heading (e.g., 'ClickHouse Service', 'RDS Configuration (shared/applications)')"
+    required: true
+  plan_only:
+    description: "'true' to show dry-run heading, 'false' for applied heading"
+    required: true
+  details:
+    description: "Multi-line key: value pairs. Each line becomes a markdown bullet. The key (before first colon) is bolded."
+    required: true
+
+runs:
+  using: "composite"
+  steps:
+    - id: write_summary
+      shell: bash
+      env:
+        TITLE: ${{ inputs.title }}
+        PLAN_ONLY: ${{ inputs.plan_only }}
+        DETAILS: ${{ inputs.details }}
+      run: |
+        set -euo pipefail
+
+        if [ "$PLAN_ONLY" == "true" ]; then
+          echo "### ${TITLE} Plan (dry-run)" >> "$GITHUB_STEP_SUMMARY"
+        else
+          echo "### ${TITLE} Summary" >> "$GITHUB_STEP_SUMMARY"
+        fi
+
+        while IFS= read -r line; do
+          line="${line#"${line%%[![:space:]]*}"}"
+          [ -z "$line" ] && continue
+          key="${line%%:*}"
+          value="${line#*:}"
+          value="${value# }"
+          echo "- **${key}**: ${value}" >> "$GITHUB_STEP_SUMMARY"
+        done <<< "$DETAILS"
